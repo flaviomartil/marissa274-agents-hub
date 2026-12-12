@@ -1,27 +1,29 @@
 # Agents Hub
 
-*A live dashboard that shows what your Claude Code and Codex agents are doing. — [English version](README.en.md)*
+*[Version française](README.fr.md)*
 
-Un tableau de bord qui montre en direct ce que font tes agents Claude Code et Codex.
+A live dashboard that shows what your Claude Code and Codex agents are doing.
 
-## Pourquoi
+## Why
 
-Je n'arrivais pas à voir mes agents travailler, alors j'ai créé Agents Hub : un tableau de bord qui montre en direct ce que font mes agents Claude Code et Codex. C'est mon premier projet au code ouvert : je le partage pour que tout le monde puisse l'utiliser, l'adapter à ses besoins et régler les problèmes qu'il rencontre.
+I couldn't see my agents while they were working, so I built Agents Hub: a dashboard that shows, live, what my Claude Code and Codex agents are doing. It's my first open source project. I'm sharing it so anyone can use it, adapt it to their needs and fix the issues they run into.
 
 ![Agents Hub](docs/screenshot.png)
 
-## Ce qu'il fait
+## What it does
 
-- Montre tes agents en direct : qui travaille, avec quel outil, sur quoi.
-- Marche avec **Claude Code** et **Codex**, de la même façon.
-- **Une fenêtre par tâche**, avec son titre en haut (« Projet · Titre »). Jamais deux fenêtres pour la même tâche.
-- La fenêtre s'ouvre **seulement quand tu le demandes** (voir Utilisation). Le reste du temps, l'activité est enregistrée en arrière-plan : tout est là quand tu ouvres.
-- Un scoreboard pour le reviewer : les bugs trouvés dans la tâche, sur 3 cycles de revue.
-- Trois thèmes : Sombre (par défaut), Rose et Clair.
+- Shows your agents live: who is working, with which tool, on what.
+- Works with **Claude Code** and **Codex**, the same way.
+- **One window per task**, with its title at the top ("Project · Title"). Never two windows for the same task.
+- The window opens **only when you ask for it** (see Usage). The rest of the time, activity is recorded in the background, so everything is there when you open it.
+- A scoreboard for the reviewer: the bugs found in the task, over 3 review cycles.
+- Three themes: Dark (default), Pink and Light.
 
-## Installation
+The interface is in French for now (an English version is welcome, see [Contributing](#contributing)).
 
-Prérequis : macOS ou Linux, Python 3.8+, Claude Code et/ou Codex. Chrome est facultatif (sinon ton navigateur habituel est utilisé).
+## Install
+
+Requirements: macOS or Linux, Python 3.8+, Claude Code and/or Codex. Chrome is optional (otherwise your usual browser is used).
 
 ```sh
 git clone https://github.com/marissa274/agents-hub
@@ -29,65 +31,65 @@ cd agents-hub
 ./install.sh
 ```
 
-L'installation ne remplace rien de ce que tu as déjà et sauvegarde tes réglages avant de les modifier (dans `backups/`). Ensuite :
+The installer never replaces what you already have and backs up your settings before changing them (in `backups/`). Then:
 
-- **Claude Code** : redémarre-le.
-- **Codex** (configuré automatiquement s'il est installé) : lance `codex`, tape `/hooks`, puis approuve les hooks d'Agents Hub. Codex ne les exécute qu'après ton accord.
+- **Claude Code**: restart it.
+- **Codex** (set up automatically if installed): run `codex`, type `/hooks`, then approve the Agents Hub hooks. Codex only runs them after you approve.
 
-## Utilisation
-
-| | Claude Code | Codex |
-|---|---|---|
-| Ouvrir la fenêtre de la tâche en cours | `/hub` | `$hub` |
-| Ou simplement | « ouvre le hub » | « ouvre le hub » |
-
-Tu peux aussi lancer `bin/hub` dans un terminal. Dire « utilise mes agents » fait travailler l'équipe **sans** ouvrir de fenêtre.
-
-Dans Codex, la première fois, il te demande la permission de lancer le hub (il démarre un petit serveur et ouvre ton navigateur, ce qui sort de son bac à sable). Choisis « toujours autoriser » pour ne plus avoir à le refaire.
-
-## Les agents
-
-Agents Hub montre **tous** tes agents : ceux de ton projet et ceux de ton ordinateur. Il est aussi livré avec 6 agents de base, pour quand tu n'as pas les tiens :
-
-- `product-manager` : transforme un besoin en user stories.
-- `architecte` : prépare le plan technique avant le code.
-- `ux-designer` : parcours, maquettes et accessibilité.
-- `developpeur` : écrit le code et les correctifs, avec tests.
-- `redacteur-doc` : documentation et notes de version.
-- `reviewer` : chasse les bugs et marque des points.
-
-### Ajouter tes propres agents
-
-Un agent, c'est un simple fichier texte :
+## Usage
 
 | | Claude Code | Codex |
 |---|---|---|
-| Pour un seul projet | `.claude/agents/mon-agent.md` | `.codex/agents/mon-agent.toml` |
-| Pour tous tes projets | `~/.claude/agents/mon-agent.md` | `~/.codex/agents/mon-agent.toml` |
+| Open the window for the current task | `/hub` | `$hub` |
+| Or simply say | "open the hub" | "open the hub" |
 
-Exemple pour Claude Code :
+You can also run `bin/hub` in a terminal. Saying "use my agents" puts the team to work **without** opening a window.
+
+The first time, Codex asks for permission to start the hub (it starts a small local server and opens your browser, which is outside its sandbox). Choose "always allow" so you don't have to do it again.
+
+## Agents
+
+Agents Hub shows **all** your agents: your project's and your computer's. It also ships with 6 base agents for when you don't have your own (their instructions are in French):
+
+- `product-manager`: turns a need into user stories.
+- `architecte`: plans the technical approach before coding.
+- `ux-designer`: user flows, mockups and accessibility.
+- `developpeur`: writes the code and the fixes, with tests.
+- `redacteur-doc`: documentation and release notes.
+- `reviewer`: hunts for bugs and scores points.
+
+### Add your own agents
+
+An agent is just a text file:
+
+| | Claude Code | Codex |
+|---|---|---|
+| For one project | `.claude/agents/my-agent.md` | `.codex/agents/my-agent.toml` |
+| For all your projects | `~/.claude/agents/my-agent.md` | `~/.codex/agents/my-agent.toml` |
+
+Claude Code example:
 
 ```markdown
 ---
-name: testeur
-description: Écrit et lance les tests du projet.
+name: tester
+description: Writes and runs the project's tests.
 ---
-Tu écris des tests clairs pour chaque fonctionnalité, puis tu les lances.
+Write clear tests for each feature, then run them.
 ```
 
-Exemple pour Codex :
+Codex example:
 
 ```toml
-name = "testeur"
-description = "Écrit et lance les tests du projet."
+name = "tester"
+description = "Writes and runs the project's tests."
 developer_instructions = """
-Tu écris des tests clairs pour chaque fonctionnalité, puis tu les lances.
+Write clear tests for each feature, then run them.
 """
 ```
 
-Redémarre Claude Code ou Codex pour qu'il voie le nouvel agent.
+Restart Claude Code or Codex so it sees the new agent.
 
-## Mettre à jour
+## Update
 
 ```sh
 cd agents-hub
@@ -95,52 +97,48 @@ git pull
 ./install.sh
 ```
 
-Si le hub ouvert n'affiche pas les nouveautés, arrête son serveur (`pkill -f agents-hub/bin/server.py`), puis rouvre-le avec `/hub`.
+If the open hub doesn't show the changes, stop its server (`pkill -f agents-hub/bin/server.py`), then open it again with `/hub`.
 
-## Vie privée
+## Privacy
 
-Tout reste sur ta machine : le hub n'écoute que sur `127.0.0.1` et n'envoie rien sur internet. Le dossier `logs/` contient tes messages et l'activité de tes agents : il est ignoré par git, ne le publie jamais.
+Everything stays on your machine: the hub only listens on `127.0.0.1` and sends nothing over the internet. The `logs/` folder contains your messages and your agents' activity: it is ignored by git, never publish it.
 
-## Désinstaller
+## Uninstall
 
 ```sh
 ./uninstall.sh
 ```
 
-Retire les hooks, les agents et le skill installés (un fichier que tu as modifié est conservé). Tes logs et le dossier du projet ne sont pas touchés.
+Removes the installed hooks, agents and skill (a file you modified is kept). Your logs and the project folder are not touched.
 
-## Options et cas particuliers
+## Options and special cases
 
-- `./install.sh --no-codex` : n'installe rien pour Codex.
-- `CODEX_HOME` et `CLAUDE_CONFIG_DIR` : si Codex ou Claude Code ne sont pas dans leur dossier habituel.
-- Tu as déjà un skill `hub` à toi : il est conservé. Renomme-le puis relance `./install.sh` pour installer celui d'Agents Hub.
-- Tu déplaces le dossier `agents-hub` : relance `./install.sh` (et `/hooks` dans Codex).
-- Sans hooks approuvés, Codex reste suivi en lisant ses fichiers de session, avec un peu moins de détails.
-- Windows n'est pas encore supporté.
+- `./install.sh --no-codex`: installs nothing for Codex.
+- `CODEX_HOME` and `CLAUDE_CONFIG_DIR`: if Codex or Claude Code are not in their usual folder.
+- You already have your own `hub` skill: it is kept. Rename it, then run `./install.sh` again to install the Agents Hub one.
+- You move the `agents-hub` folder: run `./install.sh` again (and `/hooks` in Codex).
+- Without approved hooks, Codex is still followed by reading its session files, with a little less detail.
+- Windows is not supported yet.
 
-## Contribuer
+## Contributing
 
-Les contributions sont bienvenues. Pour ajouter un autre outil (Cursor, Gemini…), copie `bin/adapters/codex.py`, adapte-le, puis ajoute-le à `bin/adapters/__init__.py`. Les tests se lancent avec `python3 -m unittest discover tests`.
+Contributions are welcome, whether it's a bug report, an idea or code. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and look at the issues labeled [`good first issue`](https://github.com/marissa274/agents-hub/labels/good%20first%20issue) for an easy first step.
 
-## Notre philosophie
+Questions and ideas go in [Discussions](https://github.com/marissa274/agents-hub/discussions).
 
-Agents Hub est un projet communautaire, gratuit et à code source accessible.
+## Our philosophy
 
-Notre objectif est simple : rendre les outils de développement accessibles au plus grand nombre, favoriser l'apprentissage et encourager la collaboration.
+Agents Hub is a free, open source community project.
 
-Tout le monde est invité à utiliser, étudier, améliorer et partager Agents Hub, y compris au travail, dans le respect de sa licence.
+Our goal is simple: make development tools accessible to as many people as possible, encourage learning and foster collaboration. Its development relies on sharing knowledge, helping each other and contributions from the community.
 
-Agents Hub n'a pas vocation à devenir un produit commercial. Son développement repose sur le partage des connaissances, l'entraide et les contributions de la communauté.
+## License
 
-La seule chose interdite : revendre Agents Hub lui-même.
+Agents Hub is licensed under the [GNU AGPL v3.0](LICENSE).
 
-## Licence
+- ✅ You can use it for free, for learning, teaching, personal projects and at work; copy it, modify it and share your versions.
+- 🔁 If you share a modified version, or offer it as an online service, you must publish its full source code under the same license. This keeps Agents Hub and all its improvements free and open for everyone: nobody can turn it into a closed product.
 
-[MIT + Commons Clause](LICENSE) :
+The name "Agents Hub" and its logo are not covered by the license: please don't use them for a different product. For any question, contact me on [LinkedIn](https://www.linkedin.com/in/marissa-belle-bindeki-b32090333/).
 
-- ✅ **Permis** : utiliser Agents Hub gratuitement, pour **apprendre ou enseigner** (cours, ateliers, écoles), pour tes projets perso **et dans un cadre professionnel** (en entreprise, pour tes clients, pour tes projets payants) ; le copier, le modifier et partager tes versions.
-- ❌ **Interdit** : **revendre Agents Hub lui-même**, c'est-à-dire le vendre, le proposer comme service payant (hébergement, abonnement) ou vendre un produit ou un support dont la valeur vient surtout d'Agents Hub.
-
-Garde toujours le fichier `LICENSE` (avec mon nom) dans tes copies et tes versions modifiées : c'est la seule condition de la MIT, et c'est lui qui transmet la règle « pas de revente » à chaque personne qui reçoit une copie. Pour toute question, contacte-moi sur [LinkedIn](https://www.linkedin.com/in/marissa-belle-bindeki-b32090333/).
-
-Créé par [Marissabelle Bindeki](https://www.linkedin.com/in/marissa-belle-bindeki-b32090333/)
+Made by [Marissabelle Bindeki](https://www.linkedin.com/in/marissa-belle-bindeki-b32090333/)
