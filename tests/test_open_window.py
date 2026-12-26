@@ -1,4 +1,4 @@
-import contextlib, io, json, os, sys, tempfile, unittest
+import contextlib, io, json, os, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 # avant l'import : les chemins du Hub pointent vers un dossier temporaire
@@ -103,6 +103,15 @@ class Hook(unittest.TestCase):
     def test_help_short_exits_without_opening(self):
         rc = ow.main(["-h"])
         self.assertEqual(rc, 0)
+
+    def test_hub_wrapper_help_exits_without_opening(self):
+        hub = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "hub")
+        for flag in ("--help", "-h"):
+            with self.subTest(flag=flag):
+                r = subprocess.run(["sh", hub, flag], capture_output=True, text=True, timeout=10)
+                self.assertEqual(r.returncode, 0)
+                self.assertIn("Usage", r.stdout)
+                self.assertIn("bin/hub session", r.stdout)
 
 
 class MainSession(unittest.TestCase):

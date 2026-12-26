@@ -6,6 +6,7 @@
   open_window.py [auto|--auto]       ouvre la fenêtre seulement si aucune fenêtre non épinglée n'est ouverte
                                      (elle suit la tâche active ; les fenêtres épinglées ne comptent pas)
   open_window.py session <id>        ouvre une fenêtre épinglée sur la tâche <id>, sauf si une fenêtre l'affiche déjà
+  open_window.py --help, -h          affiche cette aide
   open_window.py --hook              ancien hook Claude Code (anciennes installations) : ne fait plus rien
 
 Aucun hook n'ouvre de fenêtre : elle s'ouvre seulement via /hub (ou le skill hub).
