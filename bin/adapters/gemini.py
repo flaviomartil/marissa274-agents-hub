@@ -172,6 +172,7 @@ def start(emit):
 
 
 def find_session(sid):
+    """Fichier Gemini d'une session."""
     best = ""
     if not sid or not sid.isalnum(): return best
     for f in glob.glob(f"{glob.escape(SESS)}/**/*{sid}.jsonl", recursive=True):
@@ -182,9 +183,10 @@ def find_session(sid):
                     if not line: continue
                     d = json.loads(line)
                     sid2 = d.get("sessionId") or d.get("session_id") or d.get("id") or ""
-                    if task_key(sid2, "gemini") != sid: continue
+                    if not sid2 or task_key(sid2, "gemini") != sid: break
+                    if not best or os.path.getmtime(f) > os.path.getmtime(best): best = f
+                    break
         except Exception: continue
-        if not best or os.path.getmtime(f) > os.path.getmtime(best): best = f
     return best
 
 
