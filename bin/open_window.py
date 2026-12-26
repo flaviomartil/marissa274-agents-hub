@@ -6,6 +6,7 @@
   open_window.py [auto|--auto]       ouvre la fenêtre seulement si aucune fenêtre non épinglée n'est ouverte
                                      (elle suit la tâche active ; les fenêtres épinglées ne comptent pas)
   open_window.py session <id>        ouvre une fenêtre épinglée sur la tâche <id>, sauf si une fenêtre l'affiche déjà
+  open_window.py --help, -h          affiche cette aide
   open_window.py --hook              ancien hook Claude Code (anciennes installations) : ne fait plus rien
 
 Aucun hook n'ouvre de fenêtre : elle s'ouvre seulement via /hub (ou le skill hub).
@@ -135,6 +136,9 @@ def current_task():
 
 
 def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
     if "--hook" in argv: return 0  # compat : les anciens hooks n'ouvrent plus rien
     if argv and argv[0] in ("auto", "--auto"): sid = ""
     elif len(argv) > 1 and argv[0] == "session": sid = clean_sid(argv[1])
