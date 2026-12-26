@@ -3,7 +3,23 @@
 #   hub              (/hub) ouvre la fenêtre de la tâche en cours (CLAUDE_CODE_SESSION_ID, sinon CODEX_THREAD_ID, sinon --auto)
 #   hub --auto       ouvre la fenêtre (elle suit la tâche active) sauf si une fenêtre non épinglée est déjà ouverte
 #   hub session ID   ouvre une fenêtre épinglée sur la tâche ID, sauf si une fenêtre l'affiche déjà
+#   hub --help, -h   affiche cette aide et ne fait rien d'autre
 # Jamais deux fenêtres pour la même tâche. Aucun hook n'ouvre de fenêtre.
+for a in "$@"; do
+  case "$a" in
+    -h|--help)
+      cat <<'EOF'
+Usage: bin/hub [session ID | --auto | --help | -h]
+  bin/hub              (/hub) ouvre la fenêtre de la tâche en cours (CLAUDE_CODE_SESSION_ID, sinon CODEX_THREAD_ID, sinon --auto)
+  bin/hub --auto       ouvre la fenêtre (elle suit la tâche active) sauf si une fenêtre non épinglée est déjà ouverte
+  bin/hub session ID   ouvre une fenêtre épinglée sur la tâche ID, sauf si une fenêtre l'affiche déjà
+  bin/hub --help, -h   affiche cette aide et ne fait rien d'autre
+Jamais deux fenêtres pour la même tâche. Aucun hook n'ouvre de fenêtre.
+EOF
+      exit 0
+      ;;
+  esac
+done
 SELF="$0"
 while [ -h "$SELF" ]; do
   DIR=$(cd "$(dirname "$SELF")" && pwd)
