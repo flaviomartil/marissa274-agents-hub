@@ -4,7 +4,7 @@ try:
     import tomllib  # Python 3.11+
 except ImportError:
     tomllib = None
-import glob, http.server, json, os, sys, threading, time, urllib.parse
+import glob, http.server, json, os, socketserver, sys, threading, time, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import ROOT, EV, SC, CLAUDE, CODEX, PORT, short
 from adapters import ADAPTERS
@@ -303,6 +303,11 @@ class H(http.server.BaseHTTPRequestHandler):
 
 class S(http.server.ThreadingHTTPServer):
     daemon_threads = True; allow_reuse_address = True
+    def server_bind(self):
+        # HTTPServer.server_bind appelle socket.getfqdn : cette recherche DNS inverse peut prendre plusieurs
+        # secondes sur macOS, et le serveur refuse les connexions pendant ce temps. Le Hub n'utilise pas ce nom.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
     def handle_error(self, request, client_address):
         if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)): return
         super().handle_error(request, client_address)
