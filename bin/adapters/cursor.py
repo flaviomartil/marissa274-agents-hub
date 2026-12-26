@@ -325,7 +325,11 @@ def find_thread(tid):
     best = ""
     for f in all_files():
         meta = _parse_path(f)
-        if not meta or tid not in (meta[0], meta[1]): continue
+        if not meta: continue
+        if meta[2]:
+            if tid != meta[1]: continue
+        elif tid != meta[0]:
+            continue
         if not best or os.path.getmtime(f) > os.path.getmtime(best): best = f
     return best
 
