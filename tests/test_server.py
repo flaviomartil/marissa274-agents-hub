@@ -1,4 +1,5 @@
 import http.client, json, os, shutil, socket, subprocess, sys, tempfile, time, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin"))
 from common import task_key
 
@@ -15,6 +16,15 @@ def write(p, t):
 
 def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
+
+
+class BindTest(unittest.TestCase):
+    def test_startup_does_no_dns_lookup(self):
+        import server
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("recherche DNS au démarrage")):
+            s = server.S(("127.0.0.1", 0), server.H)
+        self.addCleanup(s.server_close)
+        self.assertEqual((s.server_name, s.server_port), s.server_address[:2])
 
 
 class ServerTest(unittest.TestCase):
