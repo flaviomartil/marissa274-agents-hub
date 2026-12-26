@@ -1,4 +1,4 @@
-"""Adaptateur Gemini CLI : lit les sessions Gemini CLI (~/.gemini/chats/) et les ajoute au flux du Hub.
+"""Adaptateur Gemini CLI : lit les sessions Gemini CLI (~/.gemini/tmp/<project>/chats/) et les ajoute au flux du Hub.
 
 Gemini CLI stocke ses conversations en JSONL dans ~/.gemini/tmp/<project_hash>/chats/.
 La première ligne est une métadonnée header sans champ "type", les lignes suivantes portent
@@ -19,7 +19,7 @@ INDEX = os.path.join(GEMINI_HOME, "session_index.jsonl")
 META = '{"sessionId":"abcdef123456","projectHash":"x","startTime":"2026","lastUpdated":"2026"}\n'
 CALL = '{"id":"t1","timestamp":"2026-01-01T00:00:00Z","type":"user","content":{"text":"café"}}\n'
 
-ROOT_DIR = os.path.realpath(os.path.join(GEMINI_HOME, "chats"))
+ROOT_DIR = os.path.realpath(os.path.join(GEMINI_HOME, "tmp"))
 SESS = ROOT_DIR
 STOP = threading.Event()
 DELAY = 2
@@ -133,7 +133,9 @@ class File:
 
 
 def all_files():
-    return glob.glob(f"{SESS}/**/*.jsonl", recursive=True)
+    # Seuls les fichiers *.jsonl dans les dossiers chats/ comptent comme sessions
+    # Gemini (tmp/<project>/chats/*.jsonl) ; les autres .jsonl sous tmp/ sont ignorés.
+    return glob.glob(f"{SESS}/*/chats/*.jsonl")
 
 
 def size(p):
@@ -175,7 +177,7 @@ def find_session(sid):
     """Fichier Gemini d'une session."""
     best = ""
     if not sid or not sid.isalnum(): return best
-    for f in glob.glob(f"{glob.escape(SESS)}/**/*{sid}.jsonl", recursive=True):
+    for f in glob.glob(f"{glob.escape(SESS)}/*/chats/*{sid}.jsonl"):
         try:
             with open(f) as fh:
                 for line in fh:
@@ -193,7 +195,7 @@ def find_session(sid):
 def find_thread(tid):
     if not isinstance(tid, str) or not TID_RE.match(tid): return ""
     best = ""
-    for f in glob.glob(f"{glob.escape(SESS)}/**/*-{tid}.jsonl", recursive=True):
+    for f in glob.glob(f"{glob.escape(SESS)}/*/chats/*-{tid}.jsonl"):
         if not best or os.path.getmtime(f) > os.path.getmtime(best): best = f
     return best
 
@@ -255,7 +257,3 @@ def transcript(path, short_fn=short):
 
 def title(sid):
     return ""
-
-
-def all_files():
-    return glob.glob(f"{SESS}/**/*.jsonl", recursive=True)

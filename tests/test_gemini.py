@@ -54,6 +54,32 @@ def write(p, t):
     with open(p, "w") as f: f.write(t)
 
 
+class RealLayoutTest(unittest.TestCase):
+    def test_root_dir_is_tmp(self):
+        self.assertEqual(os.path.basename(gemini.ROOT_DIR), "tmp")
+
+    def test_all_files_only_chats_jsonl(self):
+        with tempfile.TemporaryDirectory() as d:
+            good = os.path.join(d, "myproj", "chats", "session-abcdef12.jsonl")
+            write(good, gemini.META + gemini.CALL)
+            write(os.path.join(d, "myproj", "other.jsonl"), gemini.META)
+            write(os.path.join(d, "session-abcdef12.jsonl"), gemini.META)
+            write(os.path.join(d, "myproj", "chats", "notes.txt"), "x")
+            with mock.patch.object(gemini, "SESS", d):
+                self.assertEqual(gemini.all_files(), [good])
+
+    def test_find_session_and_thread_use_real_layout(self):
+        with tempfile.TemporaryDirectory() as d:
+            tid = "abcdef12-0000-0000-0000-000000abcdef12"
+            p = os.path.join(d, "myproj", "chats", f"session-{tid}.jsonl")
+            write(p, meta(id=tid, session_id="root0001-y"))
+            write(os.path.join(d, "myproj", f"session-{tid}.jsonl"), meta(id=tid))
+            write(os.path.join(d, f"session-{tid}.jsonl"), meta(id=tid))
+            with mock.patch.object(gemini, "SESS", d):
+                self.assertEqual(gemini.find_session("abcdef12"), p)
+                self.assertEqual(gemini.find_thread(tid), p)
+
+
 def U(tail8): return f"019fcab7-7be9-73c1-a013-0123{tail8}"
 
 
@@ -77,7 +103,7 @@ class FindThreadTest(unittest.TestCase):
     def test_find_thread_validates_and_finds(self):
         with tempfile.TemporaryDirectory() as d:
             tid = "019fcab7-7be9-73c1-a013-165682ee3abb"
-            p = os.path.join(d, "session-" + tid + ".jsonl")
+            p = os.path.join(d, "proj", "chats", "session-" + tid + ".jsonl")
             write(p, meta(id=tid, session_id="root0001-y"))
             write(os.path.join(d, "secret.jsonl"), "x")
             with mock.patch.object(gemini, "SESS", d):
@@ -145,7 +171,7 @@ class DelayTest(unittest.TestCase):
                 t = threading.Thread(target=gemini.loop, args=(lambda evs: got.append((time.time(), evs)),), daemon=True); t.start()
                 time.sleep(0.3)
                 t0 = time.time()
-                write(os.path.join(d, "session-abcdef12.jsonl"), gemini.META + gemini.CALL)
+                write(os.path.join(d, "myproj", "chats", "session-abcdef12.jsonl"), gemini.META + gemini.CALL)
                 time.sleep(1.6)
                 self.assertEqual(got, [])  # pas encore émis : le hook a le temps de passer devant
                 for _ in range(40):
