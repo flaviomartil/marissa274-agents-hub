@@ -45,6 +45,9 @@ document.documentElement.setAttribute("data-theme",t);})();
 .theme button:last-child{border-right:0}
 .theme button:hover{background:var(--subtle)}
 .theme button[aria-pressed="true"]{background:var(--primary);color:var(--primary-fg)}
+/* contour clavier à l'intérieur du bouton : .theme (overflow:hidden) cache ce qui dépasse */
+.theme button:focus-visible{outline-offset:-4px}
+.theme button[aria-pressed="true"]:focus-visible{outline-color:var(--primary-fg)}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--font);-webkit-font-smoothing:antialiased}
@@ -197,6 +200,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;padding-blo
     <label for="session" class="muted" style="font-size:12.5px" data-i18n="work">Travail</label>
     <span class="selwrap"><select id="session" class="select"></select></span>
     <span class="spacer"></span>
+    <div class="theme" role="group" aria-label="Langue" data-i18n-aria="language">
+      <button type="button" data-lang="fr" lang="fr" aria-label="Français" aria-pressed="false">FR</button>
+      <button type="button" data-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+    </div>
     <div class="theme" role="group" aria-label="Thème" data-i18n-aria="theme">
       <button type="button" data-theme-btn="rose" aria-pressed="false" data-i18n="rose">Rose</button>
       <button type="button" data-theme-btn="light" aria-pressed="false" data-i18n="light">Clair</button>
@@ -290,6 +297,7 @@ const TEXT={
     liveFeed:"Flux en direct",
     selectedWork:"Seulement le travail sélectionné",
     close:"Fermer",
+    language:"Langue",
     theme:"Thème",
     displayedMission:"Mission affichée",
     version:"Version :",
@@ -361,6 +369,7 @@ const TEXT={
     chartAria:"Actions au fil du temps",
     currentWork:"Travail en cours",
     actionCount:"actions",
+    actionCountOne:"action",
     mission:"Mission",
     notWorked:" n'a pas encore travaillé ici.",
     actionsInterval:"Actions par tranche de {minutes} min",
@@ -408,6 +417,7 @@ const TEXT={
     liveFeed:"Live feed",
     selectedWork:"Only the selected task",
     close:"Close",
+    language:"Language",
     theme:"Theme",
     displayedMission:"Displayed mission",
     version:"Version:",
@@ -479,6 +489,7 @@ const TEXT={
     chartAria:"Actions over time",
     currentWork:"Current task",
     actionCount:"actions",
+    actionCountOne:"action",
     mission:"Mission",
     notWorked:" has not worked here yet.",
     actionsInterval:"Actions per {minutes}-min interval",
@@ -506,9 +517,28 @@ const TEXT={
   }
 };
 // Keep protocol values and user-provided text unchanged; localize the UI only.
-const lang=/^en(?:-|$)/i.test(navigator.language||"")?"en":"fr";
+function preferredLanguage(){
+  let saved;
+  try{saved=localStorage.getItem("hub-lang");}catch(e){}
+  if(saved==="en"||saved==="fr") return saved;
+  return /^en(?:-|$)/i.test(navigator.language||"")?"en":"fr";
+}
+const lang=preferredLanguage();
+document.querySelectorAll("[data-lang]").forEach(button=>{
+  const choice=button.dataset.lang;
+  button.setAttribute("aria-pressed",String(choice===lang));
+  button.onclick=()=>{
+    if(choice===lang) return;
+    try{localStorage.setItem("hub-lang",choice);}catch(e){return;}
+    location.reload();
+  };
+});
 function tr(key,values={}){
   return TEXT[lang][key].replace(/\{(\w+)\}/g,(_,name)=>String(values[name]??""));
+}
+function actionCount(n){
+  // French uses the singular for zero too
+  return `${n} ${tr(n===1||(n===0&&lang==="fr")?"actionCountOne":"actionCount")}`;
 }
 document.documentElement.lang=lang;
 const versionValue=document.getElementById("version-value");
@@ -695,7 +725,7 @@ function barChart(agents){
   const rows=Object.values(agents).filter(a=>a.tools>0).sort((a,b)=>b.tools-a.tools).slice(0,8);
   if(!rows.length){$("bars").innerHTML=`<div class="empty">${tr("noActions")}</div>`;return;}
   const max=rows[0].tools;
-  $("bars").innerHTML=rows.map(a=>`<div class="hbar" title="${esc(nameOf(a.name))} : ${a.tools} ${tr("actionCount")}"><span class="n">${esc(nameOf(a.name))}</span><span class="track"><span class="fill" style="display:block;width:${(a.tools/max*100).toFixed(1)}%"></span></span><span class="v">${a.tools}</span></div>`).join("");
+  $("bars").innerHTML=rows.map(a=>`<div class="hbar" title="${esc(nameOf(a.name))} : ${actionCount(a.tools)}"><span class="n">${esc(nameOf(a.name))}</span><span class="track"><span class="fill" style="display:block;width:${(a.tools/max*100).toFixed(1)}%"></span></span><span class="v">${a.tools}</span></div>`).join("");
 }
 
 /* ---------- rendu ---------- */
@@ -756,7 +786,7 @@ function card(n,a,s){
   const tools=Object.entries(a.toolsUsed).filter(([k])=>k!=="Skill").sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>`<span class="chip" title="${esc(k)}">${esc(toolLabel(k))} ${v}</span>`).join("");
   return `<button class="agent ${a.status==="active"?"active":""}" data-name="${esc(n)}" type="button">
     <div class="ah"><span class="av">${esc(initials(n))}</span><div style="min-width:0"><div class="an">${esc(nameOf(n))}</div>
-    <div class="as"><span class="dot ${dot}"></span>${st} · ${a.tools} ${tr("actionCount")} <span class="badge ${isCursor(n)?"cursor":isCodex(n)?"codex":""}">${isCursor(n)?"Cursor":isCodex(n)?"Codex":"Claude"}</span>${scope}</div></div></div>
+    <div class="as"><span class="dot ${dot}"></span>${st} · ${actionCount(a.tools)} <span class="badge ${isCursor(n)?"cursor":isCodex(n)?"codex":""}">${isCursor(n)?"Cursor":isCodex(n)?"Codex":"Claude"}</span>${scope}</div></div></div>
     <div class="now">${esc(a.now||"—")}</div>
     ${skills||tools?`<div class="chips">${skills}${tools}</div>`:""}
   </button>`;
