@@ -4,7 +4,7 @@ try:
     import tomllib  # Python 3.11+
 except ImportError:
     tomllib = None
-import glob, http.server, json, os, socketserver, sys, threading, time, urllib.parse
+import glob, http.server, json, os, shutil, socketserver, subprocess, sys, threading, time, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import ROOT, EV, SC, CLAUDE, CODEX, PORT, short
 from adapters import ADAPTERS
@@ -14,6 +14,62 @@ UI = os.path.join(ROOT, "ui", "index.html")
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}  # contre le DNS rebinding
 START = time.time()
 WINDOWS = {}; WLOCK = threading.Lock()  # une entrée par connexion /api/alive (= une fenêtre) -> (tâche affichée, épinglée)
+
+def _git_version():
+    """Version courte lue dans les fichiers de .git (sans binaire git)."""
+    def hex40(s): return len(s) == 40 and all(c in "0123456789abcdefABCDEF" for c in s)
+    try:
+        gitdir = os.path.join(ROOT, ".git")
+        if os.path.isfile(gitdir):
+            with open(gitdir, encoding="utf-8") as f: line = f.readline().strip()
+            if not line.startswith("gitdir:"): return "inconnu"
+            gitdir = line[7:].strip()
+            if not os.path.isabs(gitdir): gitdir = os.path.join(ROOT, gitdir)
+        if not os.path.isdir(gitdir): return "inconnu"
+        common = gitdir
+        cp = os.path.join(gitdir, "commondir")
+        if os.path.isfile(cp):
+            with open(cp, encoding="utf-8") as f: rel = f.read().strip()
+            if rel: common = rel if os.path.isabs(rel) else os.path.join(gitdir, rel)
+        with open(os.path.join(gitdir, "HEAD"), encoding="utf-8") as f: head = f.read().strip()
+        if head.startswith("ref:"):
+            ref = head[4:].strip()
+            for base in (gitdir, common):
+                p = os.path.join(base, *ref.split("/"))
+                if os.path.isfile(p):
+                    with open(p, encoding="utf-8") as f: h = f.read().strip()
+                    return h[:7] if hex40(h) else "inconnu"
+            p = os.path.join(common, "packed-refs")
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as f:
+                    for line in f:
+                        parts = line.strip().split()
+                        if len(parts) >= 2 and parts[1] == ref and hex40(parts[0]): return parts[0][:7]
+            return "inconnu"
+        return head[:7] if hex40(head) else "inconnu"
+    except OSError:
+        return "inconnu"
+
+
+def version():
+    """Version courte du dépôt git (ex: short commit) ; "inconnu" si le dossier n'est pas un repo git."""
+    seen = set()
+    for git in ("/opt/homebrew/bin/git", "/usr/local/bin/git", shutil.which("git"), "/usr/bin/git", "/bin/git"):
+        if not git or git in seen or not os.path.isfile(git): continue
+        seen.add(git)
+        try:
+            r = subprocess.run([git, "-c", f"safe.directory={ROOT}", "rev-parse", "--short", "HEAD"],
+                               cwd=ROOT, capture_output=True, text=True, timeout=5)
+        except subprocess.TimeoutExpired:
+            break
+        except Exception:
+            continue
+        if r.returncode == 0:
+            v = r.stdout.strip()
+            if v: return v
+    return _git_version()
+
+VERSION = version()
 
 def tool_summary(name, i):
     if not isinstance(i, dict): return short(i, 300)
@@ -298,7 +354,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if u.path == "/api/agents":
             return self.send(json.dumps(list_agents()))
         if u.path in ("/", "/index.html"):
-            with open(UI, "rb") as f: return self.send(f.read(), "text/html; charset=utf-8")
+            with open(UI, "rb") as f: data = f.read()
+            return self.send(data.replace(b"@@AGENTS_HUB_VERSION@@", VERSION.encode()), "text/html; charset=utf-8")
         return self.send("Not found", "text/plain; charset=utf-8", 404)
 
 class S(http.server.ThreadingHTTPServer):

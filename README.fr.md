@@ -19,6 +19,8 @@ Je n'arrivais pas à voir mes agents travailler, alors j'ai créé Agents Hub : 
 - Un scoreboard pour le reviewer : les bugs trouvés dans la tâche, sur 3 cycles de revue.
 - Trois thèmes : Sombre (par défaut), Rose et Clair.
 
+Le tableau de bord utilise automatiquement l’anglais si le navigateur est en anglais ; sinon, il conserve l’interface française. Les transcriptions et les demandes des agents gardent leur langue d’origine.
+
 ## Installation
 
 Prérequis : macOS ou Linux, Python 3.8+, Claude Code et/ou Codex. Chrome est facultatif (sinon ton navigateur habituel est utilisé).
@@ -33,6 +35,12 @@ L'installation ne remplace rien de ce que tu as déjà et sauvegarde tes réglag
 
 - **Claude Code** : redémarre-le.
 - **Codex** (configuré automatiquement s'il est installé) : lance `codex`, tape `/hooks`, puis approuve les hooks d'Agents Hub. Codex ne les exécute qu'après ton accord.
+
+### Linux
+
+Testé pour l'instant sur Debian 12 (bookworm) avec Python 3.11, en session sans affichage graphique : l'installation, les hooks, le serveur et la désinstallation fonctionnent, et sans affichage le hub affiche son URL au lieu d'ouvrir une fenêtre. Sous Linux, le hub cherche un navigateur basé sur Chromium pour ouvrir sa fenêtre : Chrome (`google-chrome`, `google-chrome-stable`), Chromium (`chromium`, `chromium-browser`), Brave (`brave-browser`, et `brave` sur les distributions basées sur Arch) et Edge (`microsoft-edge`, `microsoft-edge-stable`). Si aucun d'eux n'est installé, ton navigateur par défaut est utilisé à la place.
+
+Si tu le testes sur une autre distribution, ajoute-la à cette liste (voir [Contribuer](CONTRIBUTING.md)).
 
 ## Utilisation
 

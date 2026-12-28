@@ -19,7 +19,7 @@ I couldn't see my agents while they were working, so I built Agents Hub: a dashb
 - A scoreboard for the reviewer: the bugs found in the task, over 3 review cycles.
 - Three themes: Dark (default), Pink and Light.
 
-The interface is in French for now (an English version is welcome, see [Contributing](#contributing)).
+The dashboard automatically uses English when your browser language is English; otherwise it keeps the original French interface. Agent prompts and transcripts remain in their original language.
 
 ## Install
 
@@ -35,6 +35,12 @@ The installer never replaces what you already have and backs up your settings be
 
 - **Claude Code**: restart it.
 - **Codex** (set up automatically if installed): run `codex`, type `/hooks`, then approve the Agents Hub hooks. Codex only runs them after you approve.
+
+### Linux
+
+Tested so far on Debian 12 (bookworm) with Python 3.11, in a headless session (no graphical display): install, hooks, server and uninstall work, and without a display the hub prints its URL instead of opening a window. On Linux the hub looks for a Chromium based browser to open its window: Chrome (`google-chrome`, `google-chrome-stable`), Chromium (`chromium`, `chromium-browser`), Brave (`brave-browser`, and `brave` on Arch based distributions) and Edge (`microsoft-edge`, `microsoft-edge-stable`). If none of them is installed, your default browser is used instead.
+
+If you test it on another distribution, please add it to this list (see [Contributing](CONTRIBUTING.md)).
 
 ## Usage
 
