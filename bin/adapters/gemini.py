@@ -17,7 +17,7 @@ _TITLES = {"sig": None, "off": 0, "map": {}}
 INDEX = os.path.join(GEMINI_HOME, "session_index.jsonl")
 
 META = '{"sessionId":"abcdef123456","projectHash":"x","startTime":"2026","lastUpdated":"2026"}\n'
-CALL = '{"id":"t1","timestamp":"2026-01-01T00:00:00Z","type":"user","content":{"text":"café"}}\n'
+CALL = '{"id":"t1","timestamp":"2026-01-01T00:00:00Z","type":"user","content":[{"text":"café"}]}\n'
 
 ROOT_DIR = os.path.realpath(os.path.join(GEMINI_HOME, "tmp"))
 SESS = ROOT_DIR
@@ -25,6 +25,26 @@ STOP = threading.Event()
 DELAY = 2
 
 TID_RE = re.compile(r"^[0-9a-fA-F-]{8,64}$")
+
+
+def _extract_text(content):
+    """Extrait le texte d'un champ content Gemini (str, dict ou liste de parts)."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, dict):
+        return content.get("text") or ""
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, str):
+                if item:
+                    parts.append(item)
+            elif isinstance(item, dict):
+                t = item.get("text") or ""
+                if t:
+                    parts.append(t)
+        return "\n".join(parts)
+    return ""
 
 
 def tool_detail(p):
@@ -47,6 +67,8 @@ class File:
         self.off = off
         self.agent, self.thread, self.cwd, self.session = "gemini", "", "", ""
         self.ready = False
+        self._seen_text_ids = set()
+        self._seen_tool_keys = set()
         self._load_meta()
 
     def _load_meta(self):
@@ -85,8 +107,11 @@ class File:
         for l in lines:
             try: d = json.loads(l.decode(errors="replace"))
             except Exception: continue
-            ev = self.convert(d)
-            if ev: out.append(ev)
+            evs = self.convert(d)
+            if isinstance(evs, list):
+                out.extend(evs)
+            elif evs:
+                out.append(evs)
         return out
 
     def convert(self, d):
@@ -96,40 +121,55 @@ class File:
                 "agent": self.agent, "tool": "", "detail": "", "cwd": self.cwd, "transcript": self.path, "source": NAME}
 
         # Ignorer la première ligne header Gemini (pas de "type", mais "sessionId")
-        if t is None and d.get("sessionId"): return None
+        if t is None and d.get("sessionId"): return []
+
+        # $set et $rewindTo -> ignorer
+        if t == "$set" or t == "$rewindTo": return []
+
+        msg_id = p.get("id") or d.get("id") or ""
+        events = []
 
         # Type user -> UserPromptSubmit
         if t == "user":
-            content = p.get("content") or {}
-            txt = ""
-            if isinstance(content, dict): txt = content.get("text") or ""
-            elif isinstance(content, str): txt = content
+            txt = _extract_text(p.get("content"))
             if txt.strip() and not txt.lstrip().startswith("<"):
-                return {**base, "event": "UserPromptSubmit", "detail": short(txt)}
+                if not msg_id or msg_id not in self._seen_text_ids:
+                    if msg_id:
+                        self._seen_text_ids.add(msg_id)
+                    events.append({**base, "event": "UserPromptSubmit", "detail": short(txt)})
 
         # Type gemini -> Notification (réponse du modèle)
         if t == "gemini":
-            content = p.get("content") or {}
-            txt = ""
-            if isinstance(content, dict): txt = content.get("text") or ""
-            elif isinstance(content, str): txt = content
+            txt = _extract_text(p.get("content"))
             if txt.strip():
-                return {**base, "event": "Notification", "detail": short(txt[:200])}
+                if not msg_id or msg_id not in self._seen_text_ids:
+                    if msg_id:
+                        self._seen_text_ids.add(msg_id)
+                    events.append({**base, "event": "Notification", "detail": short(txt[:200])})
 
-        # Outil appelé (toolCalls)
+        # Outil appelé (toolCalls) - également lu quand le message contient du texte
         if p.get("toolCalls"):
-            names = [short(tc.get("name") or "") for tc in p["toolCalls"] if isinstance(tc, dict) and tc.get("name")]
-            if names:
-                return {**base, "event": "PreToolUse", "tool": names[0], "detail": short(", ".join(names))}
+            new_names = []
+            for idx, tc in enumerate(p["toolCalls"]):
+                if not isinstance(tc, dict) or not tc.get("name"):
+                    continue
+                tc_key = (msg_id, tc.get("id") or f"{idx}:{tc.get('name')}") if msg_id else None
+                if tc_key and tc_key in self._seen_tool_keys:
+                    continue
+                if tc_key:
+                    self._seen_tool_keys.add(tc_key)
+                new_names.append(short(tc.get("name") or ""))
+            if new_names:
+                events.append({**base, "event": "PreToolUse", "tool": new_names[0], "detail": short(", ".join(new_names))})
 
         # Info/erreur -> Stop
-        if t in ("info", "error"):
-            return {**base, "event": "Stop", "detail": ""}
+        if t in ("info", "error") and not events:
+            if not msg_id or msg_id not in self._seen_text_ids:
+                if msg_id:
+                    self._seen_text_ids.add(msg_id)
+                events.append({**base, "event": "Stop", "detail": ""})
 
-        # $set et $rewindTo -> ignorer
-        if t == "$set" or t == "$rewindTo": return None
-
-        return None
+        return events
 
 
 def all_files():
@@ -227,6 +267,10 @@ def transcript(path, short_fn=short):
         lines = data.decode(errors="ignore").splitlines()
     except Exception:
         return items
+    # Gemini CLI réécrit le même message avec le même id quand il ajoute tokens ou toolCalls :
+    # on conserve la dernière version pour chaque id en préservant l'ordre d'apparition.
+    ordered = []
+    by_id = {}
     for l in lines:
         l = l.strip()
         if not l: continue
@@ -234,18 +278,25 @@ def transcript(path, short_fn=short):
         except Exception: continue
         if d.get("sessionId") and not d.get("type"): continue
         ty = d.get("type")
+        if ty in ("$set", "$rewindTo"): continue
+        msg_id = d.get("id")
+        if msg_id:
+            if msg_id in by_id:
+                ordered[by_id[msg_id]] = d
+            else:
+                by_id[msg_id] = len(ordered)
+                ordered.append(d)
+        else:
+            ordered.append(d)
+
+    for d in ordered:
+        ty = d.get("type")
         if ty == "user":
-            content = d.get("content") or {}
-            txt = ""
-            if isinstance(content, dict): txt = content.get("text") or ""
-            elif isinstance(content, str): txt = content
-            if txt.strip() and not txt.startswith("<"):
+            txt = _extract_text(d.get("content"))
+            if txt.strip() and not txt.lstrip().startswith("<"):
                 items.append({"k": "text", "t": short_fn(txt, 4000)})
         if ty == "gemini":
-            content = d.get("content") or {}
-            txt = ""
-            if isinstance(content, dict): txt = content.get("text") or ""
-            elif isinstance(content, str): txt = content
+            txt = _extract_text(d.get("content"))
             if txt.strip():
                 items.append({"k": "text", "t": short_fn(txt, 4000)})
         if d.get("toolCalls"):

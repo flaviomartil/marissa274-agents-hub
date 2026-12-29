@@ -189,3 +189,53 @@ CALL = '{"id":"t1","timestamp":"2026-01-01T00:00:00Z","type":"user","content":{"
 
 if __name__ == "__main__":
     unittest.main()
+
+class GeminiFormatTest(unittest.TestCase):
+    def test_list_content_dedup_by_id_and_text_with_tool_calls(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "proj", "chats", "session-abcdef12.jsonl")
+            lines = [
+                json.dumps({"sessionId": "abcdef123456", "projectHash": "x"}),
+                json.dumps({"id": "u1", "type": "user", "content": [{"text": "list files"}, {"text": "in src"}]}),
+                json.dumps({"id": "g1", "type": "gemini", "content": "Checking src..."}),
+                json.dumps({
+                    "id": "g1",
+                    "type": "gemini",
+                    "content": "Checking src...",
+                    "tokens": {"total": 42},
+                    "toolCalls": [{"id": "tc1", "name": "read_file"}],
+                }),
+                json.dumps({
+                    "id": "g2",
+                    "type": "gemini",
+                    "content": [{"text": "Running tests"}],
+                    "toolCalls": [{"id": "tc2", "name": "run_shell_command"}],
+                }),
+            ]
+            write(p, "\n".join(lines) + "\n")
+
+            fl = gemini.File(p)
+            evs = fl.read()
+            kinds = [(e["event"], e["tool"], e["detail"]) for e in evs]
+            self.assertEqual(
+                kinds,
+                [
+                    ("UserPromptSubmit", "", "list files\nin src"),
+                    ("Notification", "", "Checking src..."),
+                    ("PreToolUse", "read_file", "read_file"),
+                    ("Notification", "", "Running tests"),
+                    ("PreToolUse", "run_shell_command", "run_shell_command"),
+                ],
+            )
+
+            tr = gemini.transcript(p)
+            self.assertEqual(
+                tr,
+                [
+                    {"k": "text", "t": "list files\nin src"},
+                    {"k": "text", "t": "Checking src..."},
+                    {"k": "tool", "name": "read_file", "t": "read_file"},
+                    {"k": "text", "t": "Running tests"},
+                    {"k": "tool", "name": "run_shell_command", "t": "run_shell_command"},
+                ],
+            )
