@@ -1,4 +1,5 @@
 import http.client, json, os, shutil, socket, subprocess, sys, tempfile, time, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin"))
 from common import task_key
 
@@ -15,6 +16,15 @@ def write(p, t):
 
 def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
+
+
+class BindTest(unittest.TestCase):
+    def test_startup_does_no_dns_lookup(self):
+        import server
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("recherche DNS au démarrage")):
+            s = server.S(("127.0.0.1", 0), server.H)
+        self.addCleanup(s.server_close)
+        self.assertEqual((s.server_name, s.server_port), s.server_address[:2])
 
 
 class ServerTest(unittest.TestCase):
@@ -56,6 +66,15 @@ class ServerTest(unittest.TestCase):
         self.assertIn(b'aria-label="Th', body)
         self.assertEqual(self.get("/index.html")[0].status, 200)
         self.assertEqual(self.get("/", host=f"localhost:{self.port}")[0].status, 200)
+
+    def test_index_shows_version(self):
+        r, body = self.get("/")
+        self.assertEqual(r.status, 200)
+        exp = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        self.assertTrue(exp)
+        self.assertIn(exp.encode(), body)
+        self.assertNotIn(b"@@AGENTS_HUB_VERSION@@", body)
+        self.assertIn(b"Version :", body)
 
     def test_bad_host_forbidden(self):
         self.assertEqual(self.get("/", host="evil.com")[0].status, 403)

@@ -1,4 +1,4 @@
-import contextlib, io, json, os, sys, tempfile, unittest
+import contextlib, io, json, os, subprocess, sys, tempfile, unittest
 from unittest import mock
 
 # avant l'import : les chemins du Hub pointent vers un dossier temporaire
@@ -85,6 +85,22 @@ class Launch(unittest.TestCase):
         res, run, popen, wb = self.run_launch("Linux", {"WAYLAND_DISPLAY": "wayland-0"})
         self.assertEqual(res, "webbrowser"); wb.assert_called_once_with(self.URL)
 
+    def test_linux_brave_arch_name(self):
+        # Arch : le binaire Brave est « brave » (pas « brave-browser » comme sur Debian/Fedora)
+        res, run, popen, wb = self.run_launch("Linux", {"DISPLAY": ":0"},
+                                              which={"brave": "/usr/bin/brave"})
+        self.assertEqual(res, "brave")
+        self.assertEqual(popen.call_args.args[0][:2], ["/usr/bin/brave", f"--app={self.URL}"])
+        wb.assert_not_called()
+
+    def test_linux_edge_stable_name(self):
+        # Edge installation stable : aussi fourni sous le nom « microsoft-edge-stable »
+        res, run, popen, wb = self.run_launch("Linux", {"WAYLAND_DISPLAY": "wayland-0"},
+                                              which={"microsoft-edge-stable": "/usr/bin/microsoft-edge-stable"})
+        self.assertEqual(res, "microsoft-edge-stable")
+        self.assertEqual(popen.call_args.args[0][:2], ["/usr/bin/microsoft-edge-stable", f"--app={self.URL}"])
+        wb.assert_not_called()
+
 
 class Hook(unittest.TestCase):
     def test_hook_is_a_silent_noop(self):
@@ -95,6 +111,23 @@ class Hook(unittest.TestCase):
              mock.patch.object(ow.sys, "stdin", io.StringIO('{"session_id": "abc"}')), contextlib.redirect_stdout(out):
             self.assertEqual(ow.main(["--hook"]), 0)
         self.assertEqual(out.getvalue(), "")
+
+    def test_help_exits_without_opening(self):
+        rc = ow.main(["--help"])
+        self.assertEqual(rc, 0)
+
+    def test_help_short_exits_without_opening(self):
+        rc = ow.main(["-h"])
+        self.assertEqual(rc, 0)
+
+    def test_hub_wrapper_help_exits_without_opening(self):
+        hub = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "bin", "hub")
+        for flag in ("--help", "-h"):
+            with self.subTest(flag=flag):
+                r = subprocess.run(["sh", hub, flag], capture_output=True, text=True, timeout=10)
+                self.assertEqual(r.returncode, 0)
+                self.assertIn("Usage", r.stdout)
+                self.assertIn("bin/hub session", r.stdout)
 
 
 class MainSession(unittest.TestCase):

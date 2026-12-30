@@ -6,6 +6,7 @@
   open_window.py [auto|--auto]       ouvre la fenêtre seulement si aucune fenêtre non épinglée n'est ouverte
                                      (elle suit la tâche active ; les fenêtres épinglées ne comptent pas)
   open_window.py session <id>        ouvre une fenêtre épinglée sur la tâche <id>, sauf si une fenêtre l'affiche déjà
+  open_window.py --help, -h          affiche cette aide
   open_window.py --hook              ancien hook Claude Code (anciennes installations) : ne fait plus rien
 
 Aucun hook n'ouvre de fenêtre : elle s'ouvre seulement via /hub (ou le skill hub).
@@ -26,7 +27,9 @@ GRACE = 20       # secondes : une fenêtre qui vient d'être ouverte met un mome
 GLOBAL_GUARD = 3 # secondes : garde courte entre deux ouvertures, toutes tâches confondues
 SETTLE = 5       # secondes : après un démarrage du serveur, les fenêtres existantes se reconnectent
 POLL = 0.5       # secondes : cadence de relecture de /api/windows en attendant qu'une fenêtre se déclare
-CHROMES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "microsoft-edge"]
+# Noms des binaires selon les distributions : Brave est « brave » sur Arch (brave-browser sur Debian/Fedora),
+# Edge stable fournit aussi « microsoft-edge-stable ».
+CHROMES = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser", "brave", "microsoft-edge", "microsoft-edge-stable"]
 
 
 def should_open(n, up, last_open, now, sid="", views=None, last_any=0):
@@ -135,6 +138,9 @@ def current_task():
 
 
 def main(argv):
+    if "--help" in argv or "-h" in argv:
+        print(__doc__.strip())
+        return 0
     if "--hook" in argv: return 0  # compat : les anciens hooks n'ouvrent plus rien
     if argv and argv[0] in ("auto", "--auto"): sid = ""
     elif len(argv) > 1 and argv[0] == "session": sid = clean_sid(argv[1])
