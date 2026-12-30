@@ -221,9 +221,8 @@ class GeminiFormatTest(unittest.TestCase):
                 kinds,
                 [
                     ("UserPromptSubmit", "", "list files\nin src"),
-                    ("Notification", "", "Checking src..."),
+                    ("Stop", "", "Checking src..."),
                     ("PreToolUse", "read_file", "read_file"),
-                    ("Notification", "", "Running tests"),
                     ("PreToolUse", "run_shell_command", "run_shell_command"),
                 ],
             )
@@ -239,3 +238,31 @@ class GeminiFormatTest(unittest.TestCase):
                     {"k": "tool", "name": "run_shell_command", "t": "run_shell_command"},
                 ],
             )
+
+
+class GeminiUiAndStopTest(unittest.TestCase):
+    def test_normal_reply_emits_stop_never_notification(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "proj", "chats", "session-abcdef12.jsonl")
+            lines = [
+                json.dumps({"sessionId": "abcdef123456", "projectHash": "x"}),
+                json.dumps({"id": "u1", "type": "user", "content": [{"text": "say hi"}]}),
+                json.dumps({"id": "g1", "type": "gemini", "content": "Hello from Gemini"}),
+            ]
+            write(p, "\n".join(lines) + "\n")
+            evs = gemini.File(p).read()
+            self.assertEqual([(e["event"], e["detail"]) for e in evs], [
+                ("UserPromptSubmit", "say hi"),
+                ("Stop", "Hello from Gemini"),
+            ])
+            self.assertFalse(any(e["event"] == "Notification" for e in evs))
+
+    def test_dashboard_recognizes_gemini(self):
+        html_path = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "ui", "index.html")
+        with open(html_path, encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn("geminiOrchestrator", html)
+        self.assertIn(".badge.gemini", html)
+        self.assertIn("isGemini", html)
+        self.assertIn("e.source===\"gemini\"?\"Gemini\"", html)
+        self.assertIn("openName===\"gemini\"", html)

@@ -138,17 +138,9 @@ class File:
                         self._seen_text_ids.add(msg_id)
                     events.append({**base, "event": "UserPromptSubmit", "detail": short(txt)})
 
-        # Type gemini -> Notification (réponse du modèle)
-        if t == "gemini":
-            txt = _extract_text(p.get("content"))
-            if txt.strip():
-                if not msg_id or msg_id not in self._seen_text_ids:
-                    if msg_id:
-                        self._seen_text_ids.add(msg_id)
-                    events.append({**base, "event": "Notification", "detail": short(txt[:200])})
-
         # Outil appelé (toolCalls) - également lu quand le message contient du texte
-        if p.get("toolCalls"):
+        has_tools = bool(p.get("toolCalls"))
+        if has_tools:
             new_names = []
             for idx, tc in enumerate(p["toolCalls"]):
                 if not isinstance(tc, dict) or not tc.get("name"):
@@ -161,6 +153,15 @@ class File:
                 new_names.append(short(tc.get("name") or ""))
             if new_names:
                 events.append({**base, "event": "PreToolUse", "tool": new_names[0], "detail": short(", ".join(new_names))})
+
+        # Type gemini -> Stop pour une réponse normale (sans appels d'outils), jamais Notification
+        if t == "gemini" and not has_tools:
+            txt = _extract_text(p.get("content"))
+            if txt.strip():
+                if not msg_id or msg_id not in self._seen_text_ids:
+                    if msg_id:
+                        self._seen_text_ids.add(msg_id)
+                    events.append({**base, "event": "Stop", "detail": short(txt, 400)})
 
         # Info/erreur -> Stop
         if t in ("info", "error") and not events:
