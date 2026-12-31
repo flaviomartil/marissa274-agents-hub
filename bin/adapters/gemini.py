@@ -109,7 +109,11 @@ class File:
             except Exception: continue
             evs = self.convert(d)
             if isinstance(evs, list):
-                out.extend(evs)
+                for ev in evs:
+                    if ev.get("event") == "PreToolUse" and ev.get("_msg_id"):
+                        mid = ev["_msg_id"]
+                        out = [x for x in out if not (x.get("event") == "Stop" and x.get("_msg_id") == mid)]
+                    out.append(ev)
             elif evs:
                 out.append(evs)
         return out
@@ -152,7 +156,10 @@ class File:
                     self._seen_tool_keys.add(tc_key)
                 new_names.append(short(tc.get("name") or ""))
             if new_names:
-                events.append({**base, "event": "PreToolUse", "tool": new_names[0], "detail": short(", ".join(new_names))})
+                ev = {**base, "event": "PreToolUse", "tool": new_names[0], "detail": short(", ".join(new_names))}
+                if msg_id:
+                    ev["_msg_id"] = msg_id
+                events.append(ev)
 
         # Type gemini -> Stop pour une réponse normale (sans appels d'outils), jamais Notification
         if t == "gemini" and not has_tools:
@@ -161,7 +168,10 @@ class File:
                 if not msg_id or msg_id not in self._seen_text_ids:
                     if msg_id:
                         self._seen_text_ids.add(msg_id)
-                    events.append({**base, "event": "Stop", "detail": short(txt, 400)})
+                    ev = {**base, "event": "Stop", "detail": short(txt, 400)}
+                    if msg_id:
+                        ev["_msg_id"] = msg_id
+                    events.append(ev)
 
         # Info/erreur -> Stop
         if t in ("info", "error") and not events:
@@ -200,10 +210,16 @@ def loop(emit):
             for f in files.values():
                 new_events += f.read()
             now = time.time()
-            queue += [(now + DELAY, e) for e in new_events]
+            for e in new_events:
+                if e.get("event") == "PreToolUse" and e.get("_msg_id"):
+                    key = (e.get("session"), e["_msg_id"])
+                    queue = [(t, q) for t, q in queue if not (q.get("event") == "Stop" and (q.get("session"), q.get("_msg_id")) == key)]
+                queue.append((now + DELAY, e))
             due = [e for t, e in queue if t <= now]
             if due:
                 queue = [(t, e) for t, e in queue if t > now]
+                for e in due:
+                    e.pop("_msg_id", None)
                 emit(due)
         except Exception:
             pass

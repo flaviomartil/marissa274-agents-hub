@@ -187,9 +187,6 @@ META = '{"sessionId":"abcdef123456","projectHash":"x","startTime":"2026","lastUp
 CALL = '{"id":"t1","timestamp":"2026-01-01T00:00:00Z","type":"user","content":{"text":"café"}}\n'
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class GeminiFormatTest(unittest.TestCase):
     def test_list_content_dedup_by_id_and_text_with_tool_calls(self):
         with tempfile.TemporaryDirectory() as d:
@@ -221,7 +218,6 @@ class GeminiFormatTest(unittest.TestCase):
                 kinds,
                 [
                     ("UserPromptSubmit", "", "list files\nin src"),
-                    ("Stop", "", "Checking src..."),
                     ("PreToolUse", "read_file", "read_file"),
                     ("PreToolUse", "run_shell_command", "run_shell_command"),
                 ],
@@ -266,3 +262,42 @@ class GeminiUiAndStopTest(unittest.TestCase):
         self.assertIn("isGemini", html)
         self.assertIn("e.source===\"gemini\"?\"Gemini\"", html)
         self.assertIn("openName===\"gemini\"", html)
+
+    def test_loop_drops_waiting_stop_when_tool_calls_arrive_for_same_id(self):
+        with tempfile.TemporaryDirectory() as d:
+            got = []
+            gemini.STOP.clear()
+            p = os.path.join(d, "proj", "chats", "session-abcdef12.jsonl")
+            with mock.patch.object(gemini, "SESS", d), mock.patch.object(gemini, "DELAY", 2):
+                import threading
+                th = threading.Thread(target=gemini.loop, args=(lambda evs: got.extend(evs),), daemon=True)
+                th.start()
+                time.sleep(0.3)
+                # First Gemini writes the message with text only (would queue a Stop)
+                write(p, "\n".join([
+                    json.dumps({"sessionId": "abcdef123456", "projectHash": "x"}),
+                    json.dumps({"id": "g1", "type": "gemini", "content": "Let me check..."}),
+                ]) + "\n")
+                time.sleep(1.2)
+                # Within the 2-second delay, Gemini appends the same message id with toolCalls
+                with open(p, "a") as fh:
+                    fh.write(json.dumps({
+                        "id": "g1",
+                        "type": "gemini",
+                        "content": "Let me check...",
+                        "toolCalls": [{"id": "tc1", "name": "read_file"}],
+                    }) + "\n")
+                for _ in range(50):
+                    if got:
+                        break
+                    time.sleep(0.1)
+                time.sleep(1.2)
+                gemini.STOP.set()
+                th.join(3)
+            self.assertEqual([e["event"] for e in got], ["PreToolUse"])
+            self.assertEqual(got[0]["tool"], "read_file")
+            self.assertNotIn("_msg_id", got[0])
+
+
+if __name__ == "__main__":
+    unittest.main()
